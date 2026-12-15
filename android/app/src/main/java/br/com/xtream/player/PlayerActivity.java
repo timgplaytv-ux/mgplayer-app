@@ -204,7 +204,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void playIndex(int i) {
-        if (this.urls.isEmpty()) {
+        if (this.player == null || this.urls.isEmpty()) {
             return;
         }
         if (i < 0) {
@@ -413,7 +413,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override // androidx.appcompat.app.AppCompatActivity, androidx.core.app.ComponentActivity, android.app.Activity, android.view.Window.Callback
     public boolean dispatchKeyEvent(KeyEvent keyEvent) {
-        if (keyEvent.getAction() == 0) {
+        if (this.player != null && keyEvent.getAction() == 0) {
             int keyCode = keyEvent.getKeyCode();
             boolean z = !this.live && this.playerView.isControllerFullyVisible();
             if (this.live) {
@@ -477,12 +477,39 @@ public class PlayerActivity extends AppCompatActivity {
             intent.putExtra("duration", duration);
         }
         setResult(-1, intent);
+        // Fire TV: o Fire Stick tem poucos decodificadores de video em hardware
+        // (muitas vezes so um). Se o ExoPlayer so for liberado no onDestroy, que
+        // o Android chama segundos depois, o preview da lista (WebView) volta a
+        // tocar com o decodificador ainda preso aqui e a imagem trava.
+        // Por isso o player e liberado antes de fechar a tela.
+        releasePlayer();
         finish();
+    }
+
+    private void releasePlayer() {
+        this.handler.removeCallbacksAndMessages(null);
+        ExoPlayer exoPlayer = this.player;
+        if (exoPlayer != null) {
+            this.player = null;
+            try {
+                exoPlayer.stop();
+                exoPlayer.clearVideoSurface();
+            } catch (Exception ignored) {
+            }
+            if (this.playerView != null) {
+                this.playerView.setPlayer(null);
+            }
+            exoPlayer.release();
+        }
     }
 
     @Override // androidx.fragment.app.FragmentActivity, android.app.Activity
     protected void onPause() {
         super.onPause();
+        if (isFinishing()) {
+            releasePlayer();
+            return;
+        }
         ExoPlayer exoPlayer = this.player;
         if (exoPlayer != null) {
             exoPlayer.setPlayWhenReady(false);
@@ -501,12 +528,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override // androidx.appcompat.app.AppCompatActivity, androidx.fragment.app.FragmentActivity, android.app.Activity
     protected void onDestroy() {
-        this.handler.removeCallbacksAndMessages(null);
-        ExoPlayer exoPlayer = this.player;
-        if (exoPlayer != null) {
-            exoPlayer.release();
-            this.player = null;
-        }
+        releasePlayer();
         super.onDestroy();
     }
 

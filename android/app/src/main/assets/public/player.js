@@ -833,6 +833,38 @@ var __async = (__this, __arguments, generator) => {
       }
     });
   }
+  const mgLowMem = !!window.MG_TVMODE || (navigator.deviceMemory || 4) <= 2;
+  let mgStallUrl = "", mgStallReloads = 0;
+  function mgWatchStall(token, item) {
+    let lastT = -1, stuck = 0;
+    if (mgStallUrl !== item.url) {
+      mgStallUrl = item.url;
+      mgStallReloads = 0;
+    }
+    const tick = () => {
+      if (token !== mgPlayToken) return;
+      const v = mainVideo;
+      if (!v.paused && v.readyState >= 1 && !v.ended) {
+        if (v.currentTime === lastT) stuck++;
+        else stuck = 0;
+        lastT = v.currentTime;
+        if (stuck >= 3) {
+          stuck = 0;
+          if (mgStallReloads < 2 && mainHls) {
+            mgStallReloads++;
+            if (mgStallReloads === 1) {
+              mainHls.recoverMediaError();
+            } else {
+              playStream(item);
+              return;
+            }
+          }
+        }
+      }
+      setTimeout(tick, 3e3);
+    };
+    setTimeout(tick, 8e3);
+  }
   function playStream(item) {
     if (!item || !item.url) return;
     if (item.kind === "show") {
@@ -878,6 +910,8 @@ var __async = (__this, __arguments, generator) => {
     const isDirectMp4 = rawUrl.toLowerCase().endsWith(".mp4") || rawUrl.toLowerCase().endsWith(".mkv");
     const isHls = !isDirectMp4 || rawUrl.includes(".m3u8") || rawUrl.includes("/m3u8/") || rawUrl.includes(".txt") || rawUrl.includes(".m3u") || rawUrl.includes("output=m3u8") || rawUrl.includes("output=ts") || rawUrl.includes("/live/") || rawUrl.includes("/hls/");
     let fallbackAttempted = false;
+    let mediaRecoveries = 0;
+    mgWatchStall(myToken, item);
     function initHls(sourceUrl) {
       if (mainHls) {
         mainHls.destroy();
@@ -887,8 +921,12 @@ var __async = (__this, __arguments, generator) => {
       mainHls = new window.Hls(__spreadProps(__spreadValues({}, mgLoader ? { loader: mgLoader } : {}), {
         debug: false,
         enableWorker: true,
-        lowLatencyMode: true,
-        backBufferLength: 60,
+        // IPTV ao vivo nao e LL-HLS. Em aparelhos fracos (Fire Stick) o modo baixa
+        // latencia e um buffer grande fazem o video engasgar e travar.
+        lowLatencyMode: false,
+        backBufferLength: mgLowMem ? 10 : 60,
+        maxBufferLength: mgLowMem ? 20 : 30,
+        maxBufferSize: (mgLowMem ? 30 : 60) * 1e6,
         manifestLoadingTimeOut: 25e3,
         manifestLoadingMaxRetry: 6,
         fragLoadingTimeOut: 25e3,
@@ -925,7 +963,15 @@ var __async = (__this, __arguments, generator) => {
               });
               break;
             case window.Hls.ErrorTypes.MEDIA_ERROR:
-              mainHls.recoverMediaError();
+              mediaRecoveries++;
+              if (mediaRecoveries === 2) mainHls.swapAudioCodec();
+              if (mediaRecoveries <= 3) {
+                mainHls.recoverMediaError();
+                break;
+              }
+              mainHls.destroy();
+              mainHls = null;
+              showPlayerError("Este canal não pôde ser decodificado neste aparelho.");
               break;
             default:
               showPlayerError("Erro fatal no fluxo de transmissão: " + (data.details || "Fluxo inacessível"));

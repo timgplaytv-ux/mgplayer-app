@@ -2,6 +2,7 @@ package br.com.xtream.player;
 
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -40,7 +41,10 @@ public class MainActivity extends BridgeActivity {
             settings.setLoadWithOverviewMode(true);
             settings.setUseWideViewPort(true);
             settings.setUserAgentString("IPTVSmartersPro/3.1.5.1 (Linux; Android 12; SM-G998B Build/SP1A.210812.016; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/96.0.4664.104 Mobile Safari/537.36");
-            webView.setLayerType(2, null);
+            // Sem camada de hardware forcada: no Fire TV ela guarda a WebView inteira
+            // (1920x1080) numa textura extra, gasta memoria de video e pode congelar o preview.
+            // A WebView continua acelerada por hardware pela janela.
+            webView.setLayerType(View.LAYER_TYPE_NONE, null);
         }
         getOnBackPressedDispatcher().addCallback(this, new AnonymousClass1(true));
     }

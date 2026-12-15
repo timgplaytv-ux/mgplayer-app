@@ -24,6 +24,7 @@ var __async = (__this, __arguments, generator) => {
   const ROW_PAGE = 100;
   const GRID_PAGE = 48;
   const PREVIEW_TIMEOUT = 3e4;
+  const DECODER_FREE_MS = 300;
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -822,7 +823,7 @@ var __async = (__this, __arguments, generator) => {
         if (startAt < 0) return Promise.reject("cancel");
         if (startAt > 0) pobj.startAt = startAt;
         return native.load({ payload: JSON.stringify(pobj) });
-      }).then(() => native.play({})).then((res) => {
+      }).then(() => new Promise((r) => setTimeout(r, DECODER_FREE_MS))).then(() => native.play({})).then((res) => {
         const back = items[res && res.index >= 0 ? res.index : idx];
         if (vod) window.MGResume.save(back, res);
         afterNative(section, back);
@@ -839,7 +840,15 @@ var __async = (__this, __arguments, generator) => {
   function afterNative(section, item) {
     if (core().check4k) core().check4k();
     if (section === "live" && root.classList.contains("open") && item) {
-      if (!(nativePlayer() && window.MGTVPreview)) previewPlay(item);
+      if (!(nativePlayer() && window.MGTVPreview)) {
+        // Fire TV: espera o player nativo soltar o decodificador antes de voltar o preview.
+        st.previewItem = item;
+        setPvState("Carregando...", "loading");
+        clearTimeout(st.tvPvTimer);
+        st.tvPvTimer = setTimeout(() => {
+          if (st.section === "live" && root.classList.contains("open") && st.previewItem === item) previewPlay(item);
+        }, nativePlayer() ? DECODER_FREE_MS * 3 : 0);
+      }
       setTimeout(() => {
         const row = chList.querySelector(`.mg-ch[data-url="${CSS.escape(item.url)}"]`);
         if (row) {
