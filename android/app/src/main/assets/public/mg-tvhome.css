@@ -1,0 +1,88 @@
+/* MG Player TV - tela inicial em cartões grandes (1920x1080) */
+#home-view.mg-home-on { overflow: hidden !important; }
+.mg-tvh { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; color: #F4F4F8; font-family: "Inter", sans-serif;
+  background: radial-gradient(1200px 700px at 88% -15%, rgba(255,107,26,.20), rgba(255,107,26,0) 60%), radial-gradient(900px 600px at -10% 115%, rgba(255,138,61,.10), rgba(255,138,61,0) 60%), #0A0A10; }
+
+/* topo */
+.mg-tvh-top { position: absolute; left: 80px; right: 80px; top: 56px; height: 96px; }
+.mg-tvh-logo { position: absolute; left: 0; top: 14px; height: 68px; }
+.mg-tvh-logo img { width: 64px; height: 64px; vertical-align: middle; }
+.mg-tvh-logo span { font-family: "Sora", sans-serif; font-weight: 800; font-size: 40px; letter-spacing: -.5px; vertical-align: middle; margin-left: 12px; }
+.mg-tvh-logo b { color: #FF6B1A; font-weight: 800; }
+.mg-tvh-pills { position: absolute; left: 470px; top: 16px; white-space: nowrap; }
+.mg-tvh-pill { position: relative; display: inline-block; height: 64px; margin-right: 26px; padding: 0 30px 0 84px; border-radius: 18px; border: 2px solid rgba(255,107,26,.55);
+  background: linear-gradient(90deg, rgba(255,107,26,.28), rgba(255,107,26,.06)); color: #fff; font: 600 24px "Inter", sans-serif; cursor: pointer; outline: none; }
+.mg-tvh-pill i { position: absolute; left: -2px; top: -2px; width: 64px; height: 64px; border-radius: 18px; background: #23232F; border: 2px solid rgba(255,255,255,.10); }
+.mg-tvh-pill i svg { width: 32px; height: 32px; margin: 15px; }
+.mg-tvh-pill span { line-height: 60px; }
+.mg-tvh-pill:focus { background: linear-gradient(90deg, #FF6B1A, #FF8A3D); border-color: #fff; }
+.mg-tvh-pill:focus i { background: #fff; color: #FF6B1A; border-color: #fff; }
+.mg-tvh-tools { position: absolute; right: 0; top: 10px; white-space: nowrap; }
+.mg-tvh-icon { display: inline-block; width: 76px; height: 76px; margin-left: 18px; border-radius: 20px; border: 2px solid rgba(255,255,255,.10); background: #1B1B26; color: #fff; cursor: pointer; outline: none; padding: 0; }
+.mg-tvh-icon svg { width: 36px; height: 36px; margin-top: 4px; }
+.mg-tvh-icon:focus { background: #FF6B1A; border-color: #fff; }
+
+/* cartões (foco só com zoom e opacidade: a placa de vídeo faz sem redesenhar) */
+.mg-tvh-cards { position: absolute; left: 80px; right: 80px; top: 214px; height: 640px; white-space: nowrap; }
+.mg-tvh-card { position: relative; display: inline-block; vertical-align: top; width: 326px; height: 560px; margin: 40px 24px 0 0; padding: 0; border-radius: 30px;
+  border: 0; color: #fff; cursor: pointer; outline: none; overflow: visible; -webkit-transform: translateZ(0); transform: translateZ(0); will-change: transform;
+  background: linear-gradient(180deg, #FF6B1A 0%, #D9480F 26%, #5A2A3A 58%, #26222F 82%, #1C1B27 100%); }
+.mg-tvh-card:last-child { margin-right: 0; }
+.mg-tvh-card::before { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 30px; opacity: 0; will-change: opacity;
+  background: linear-gradient(180deg, #FF8A3D 0%, #FF6B1A 30%, #A63A1F 62%, #3A2433 86%, #2A2233 100%); }
+.mg-tvh-card::after { content: ""; position: absolute; left: -4px; top: -4px; right: -4px; bottom: -4px; border-radius: 34px; border: 4px solid #fff; opacity: 0; will-change: opacity; }
+.mg-tvh-card i { position: absolute; z-index: 1; left: 0; right: 0; top: 168px; height: 130px; text-align: center; }
+.mg-tvh-card i svg { width: 124px; height: 124px; }
+.mg-tvh-card .l { position: absolute; z-index: 1; left: 0; right: 0; top: 330px; text-align: center; font: 800 42px "Sora", sans-serif; letter-spacing: -.5px; }
+.mg-tvh-card .c { position: absolute; z-index: 1; left: 0; right: 0; top: 396px; text-align: center; font: 600 22px "Inter", sans-serif; color: rgba(255,255,255,.72); }
+.mg-tvh-card .bar { position: absolute; left: 50%; bottom: -36px; width: 150px; height: 14px; margin-left: -75px; border-radius: 8px; background: #fff; opacity: 0; will-change: opacity; }
+.mg-tvh-card:focus { -webkit-transform: scale(1.07) translateZ(0); transform: scale(1.07) translateZ(0); }
+.mg-tvh-card:focus::before, .mg-tvh-card:focus::after, .mg-tvh-card:focus .bar { opacity: 1; }
+
+/* rodapé */
+.mg-tvh-foot { position: absolute; left: 80px; right: 80px; top: 900px; height: 130px; }
+.mg-tvh-box { position: absolute; top: 0; height: 128px; border-radius: 22px; border: 2px solid rgba(255,107,26,.45); background: rgba(20,20,29,.85); }
+.mg-tvh-dev { left: 0; width: 560px; padding: 14px 28px; box-sizing: border-box; }
+.mg-tvh-dev div { font-size: 22px; line-height: 33px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-tvh-dev span { display: inline-block; width: 160px; color: #B9B9C6; font-weight: 600; }
+.mg-tvh-dev b { color: #FFB27A; font-family: "Inter", monospace; font-weight: 700; }
+.mg-tvh-lic { position: absolute; left: 650px; width: 460px; top: 22px; }
+.mg-tvh-lic .t { font-size: 22px; color: #B9B9C6; font-weight: 600; }
+.mg-tvh-lic .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); margin: 12px 0 8px; overflow: hidden; }
+.mg-tvh-lic .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #FF6B1A, #FF8A3D); }
+.mg-tvh-lic .d { text-align: right; font: 800 34px "Sora", sans-serif; }
+.mg-tvh-clock { right: 0; width: 420px; padding: 16px 30px; box-sizing: border-box; text-align: right; }
+.mg-tvh-clock .date { font-size: 24px; color: #B9B9C6; font-weight: 600; }
+.mg-tvh-clock .time { font: 800 52px "Sora", sans-serif; line-height: 64px; }
+.mg-tvh-icon.spin svg { animation: mg-spin .9s linear infinite; }
+
+.mg-tvh-card .c { display: none !important; }
+
+/* telas iniciais antigas (Android) nunca aparecem na TV */
+#home-view > *:not(.mg-tvh) { display: none !important; }
+/* tela de abertura */
+#mg-splash { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 100000; text-align: center;
+  background: radial-gradient(1000px 600px at 50% 40%, rgba(255,107,26,.16), rgba(255,107,26,0) 70%), #0A0A10; }
+#mg-splash img { width: 150px; height: 150px; margin-top: 330px; }
+#mg-splash .n { font: 800 64px "Sora", sans-serif; color: #fff; margin-top: 22px; letter-spacing: -1px; }
+#mg-splash .n b { color: #FF6B1A; }
+#mg-splash .s { width: 46px; height: 46px; margin: 46px auto 0; border-radius: 50%; border: 5px solid rgba(255,255,255,.15); border-top-color: #FF6B1A; animation: mg-spl 0.9s linear infinite; }
+@keyframes mg-spl { to { transform: rotate(360deg); } }
+#mg-splash.out { opacity: 0; transition: opacity .25s !important; }
+
+/* ---------- celular / tablet: mesma tela, ajustada ao tamanho da tela ---------- */
+html.mg-phone #home-view { background: radial-gradient(1200px 700px at 88% -15%, rgba(255,107,26,.20), rgba(255,107,26,0) 60%), #0A0A10; }
+html.mg-phone .mg-tvh { background: transparent; }
+html.mg-phone .mg-tvh { -webkit-transform-origin: 0 0; transform-origin: 0 0; }
+html.mg-phone .mg-tvh-pill { font-size: 30px; }
+html.mg-phone .mg-tvh-dev div { font-size: 29px; line-height: 36px; }
+html.mg-phone .mg-tvh-dev { padding: 8px 26px; }
+html.mg-phone .mg-tvh-dev span { width: 190px; }
+html.mg-phone .mg-tvh-lic .t, html.mg-phone .mg-tvh-clock .date { font-size: 30px; }
+html.mg-phone .mg-tvh-card .l { font-size: 50px; }
+html.mg-phone .mg-tvh-card:focus { -webkit-transform: none; transform: none; }
+html.mg-phone .mg-tvh-card:active::before { opacity: 1; }
+html.mg-phone #mg-splash { width: 100%; height: 100%; }
+html.mg-phone #mg-splash img { width: 22vh; height: 22vh; margin-top: 26vh; }
+html.mg-phone #mg-splash .n { font-size: 8vh; margin-top: 2vh; }
+html.mg-phone #mg-splash .s { width: 6vh; height: 6vh; margin-top: 5vh; border-width: 0.6vh; }
