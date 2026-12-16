@@ -20,6 +20,76 @@ import java.security.MessageDigest;
 @CapacitorPlugin(name = "MGNative")
 /* loaded from: classes.dex */
 public class MgNativePlugin extends Plugin {
+    private NativePreview preview;
+
+    private void runOnUi(Runnable r) {
+        if (getActivity() != null) getActivity().runOnUiThread(r);
+    }
+
+    /** native = true quando o preview deve usar o ExoPlayer (Fire TV). */
+    @PluginMethod
+    public void previewCaps(PluginCall pluginCall) {
+        JSObject r = new JSObject();
+        r.put("native", NativePreview.isFireTv());
+        pluginCall.resolve(r);
+    }
+
+    @PluginMethod
+    public void previewPlay(PluginCall pluginCall) {
+        String url = pluginCall.getString("url");
+        if (url == null || url.isEmpty()) {
+            pluginCall.reject("url vazia");
+            return;
+        }
+        double x = pluginCall.getDouble("x", 0.0);
+        double y = pluginCall.getDouble("y", 0.0);
+        double w = pluginCall.getDouble("w", 0.0);
+        double h = pluginCall.getDouble("h", 0.0);
+        double vw = pluginCall.getDouble("vw", 0.0);
+        runOnUi(() -> {
+            try {
+                if (preview == null) {
+                    preview = new NativePreview(getActivity(), getBridge().getWebView(), (state, detail) -> {
+                        JSObject ev = new JSObject();
+                        ev.put("state", state);
+                        ev.put("detail", detail);
+                        notifyListeners("previewState", ev);
+                    });
+                }
+                preview.play(url, x, y, w, h, vw);
+                pluginCall.resolve();
+            } catch (Exception e) {
+                pluginCall.reject("previewPlay: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void previewVisible(PluginCall pluginCall) {
+        boolean visible = Boolean.TRUE.equals(pluginCall.getBoolean("visible", true));
+        runOnUi(() -> {
+            if (preview != null) preview.setVisible(visible);
+        });
+        pluginCall.resolve();
+    }
+
+    @PluginMethod
+    public void previewStop(PluginCall pluginCall) {
+        runOnUi(() -> {
+            if (preview != null) preview.stop();
+        });
+        pluginCall.resolve();
+    }
+
+    @Override
+    protected void handleOnPause() {
+        super.handleOnPause();
+        runOnUi(() -> {
+            if (preview != null) preview.stop();
+        });
+        notifyListeners("previewState", new JSObject().put("state", "stopped"));
+    }
+
     @PluginMethod
     public void load(PluginCall pluginCall) {
         String string = pluginCall.getString("payload");
@@ -36,6 +106,10 @@ public class MgNativePlugin extends Plugin {
         if (PlayerActivity.pendingPayload == null) {
             pluginCall.reject("lista não carregada");
         } else {
+            // Libera o decodificador do preview antes de abrir a tela cheia.
+            runOnUi(() -> {
+                if (preview != null) preview.stop();
+            });
             startActivityForResult(pluginCall, new Intent(getContext(), (Class<?>) PlayerActivity.class), "onPlayerClosed");
         }
     }
