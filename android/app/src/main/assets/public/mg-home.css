@@ -1,0 +1,147 @@
+/* ==========================================================
+   MGPLAYTV - Tela inicial (destaque + atalhos + últimos adicionados)
+   ========================================================== */
+
+/* Esconde a tela inicial antiga (os elementos continuam no DOM para o resto do app) */
+#home-view.mg-home-on > :not(.mg-home) { display: none !important;}#home-view.mg-home-on {
+  background: var(--mg-bg);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: none;}#home-view.mg-home-on.active { display: block;}.mg-home {
+  position: relative;
+  min-height: 100%;
+  color: var(--mg-text);
+  user-select: none;}.mg-home button { font-family: inherit;}.mg-home button:focus { outline: none;}/* ---------- Cabeçalho ---------- */
+.mg-hh {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 96px;
+  padding: 0 48px;
+  background: linear-gradient(180deg, rgba(10, 10, 16, 0.92) 0%, rgba(10, 10, 16, 0) 100%);}.mg-hh-logo { display: flex; align-items: center; gap: 14px;}
+html.mg-no-fgap .mg-hh-logo > * + *{margin-left:14px;}.mg-hh-logo img { width: 50px; height: 50px; object-fit: contain; border-radius: 12px;}.mg-hh-brand { font-family: "Sora", "Inter", sans-serif; font-size: 28px; font-weight: 800; letter-spacing: -0.01em;}.mg-hh-brand span { color: var(--mg-orange);}.mg-hh-tools { display: flex; align-items: center; gap: 10px;}
+html.mg-no-fgap .mg-hh-tools > * + *{margin-left:10px;}.mg-icon-btn {
+  width: 50px; height: 50px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--mg-text);
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;}.mg-icon-btn svg { width: 28px; height: 28px;}.mg-icon-btn:hover, .mg-icon-btn:focus { background: rgba(255, 255, 255, 0.1); border-color: var(--mg-orange);}.mg-icon-btn.spinning svg { animation: mg-spin 0.9s linear infinite;}.mg-hh-clock { margin-left: 12px; font-family: "Sora", "Inter", sans-serif; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums;}/* ---------- Destaque ---------- */
+.mg-hero {
+  position: relative;
+  height: 669.6px;
+  min-height: 330px;
+  overflow: hidden;}.mg-hero-bg {
+  position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0;
+  background-size: cover;
+  background-position: center 25%;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 0.9s ease, transform 9s ease-out;}.mg-hero-bg.show { opacity: 1; transform: scale(1);}/* quando só existe o pôster (vertical), usa desfocado como fundo */
+.mg-hero-bg.poster { background-position: center; filter: blur(26px) saturate(1.2) brightness(0.75); transform: scale(1.25);}.mg-hero-bg.poster.show { transform: scale(1.2);}.mg-hero-shade {
+  position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0;
+  background:
+    linear-gradient(90deg, rgba(10, 10, 16, 0.95) 0%, rgba(10, 10, 16, 0.7) 35%, rgba(10, 10, 16, 0.1) 70%),
+    linear-gradient(0deg, var(--mg-bg) 0%, rgba(10, 10, 16, 0) 40%),
+    radial-gradient(700px 400px at 0% 100%, rgba(255, 107, 26, 0.18), transparent 70%);}.mg-hero.empty .mg-hero-shade {
+  background:
+    radial-gradient(900px 500px at 85% 20%, rgba(255, 107, 26, 0.35), transparent 65%),
+    linear-gradient(180deg, #16161F 0%, var(--mg-bg) 100%);}.mg-hero-text {
+  position: absolute; left: 56px; bottom: 9%;
+  max-width: 640px;
+  z-index: 2;}.mg-hero-kicker {
+  display: inline-block;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--mg-orange-2);
+  margin-bottom: 10px;}.mg-hero-title {
+  font-family: "Sora", "Inter", sans-serif;
+  font-size: 56px; font-weight: 800; line-height: 1.05;
+  margin: 0 0 10px;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;}.mg-hero-sub { font-size: 18px; color: #D2D2DC; margin-bottom: 22px; min-height: 1.3em;}.mg-hero-btns { display: flex; gap: 12px;}
+html.mg-no-fgap .mg-hero-btns > * + *{margin-left:12px;}.mg-hero-play {
+  display: inline-flex; align-items: center; gap: 12px;
+  height: 58px; padding: 0 30px;
+  font-family: "Sora", "Inter", sans-serif; font-size: 18px; font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, var(--mg-orange-2), var(--mg-orange));
+  border: 3px solid transparent;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(255, 107, 26, 0.4);
+  cursor: pointer;}
+html.mg-no-fgap .mg-hero-play > * + *{margin-left:12px;}.mg-hero-play svg { width: 22px; height: 22px;}.mg-hero-play:hover, .mg-hero-play:focus { border-color: #fff;}.mg-hero-dots { display: flex; gap: 8px; margin-top: 22px;}
+html.mg-no-fgap .mg-hero-dots > * + *{margin-left:8px;}.mg-hero-dots i { width: 9px; height: 9px; border-radius: 9px; background: rgba(255, 255, 255, 0.3); cursor: pointer; transition: width 0.3s, background 0.3s;}.mg-hero-dots i.on { width: 28px; background: var(--mg-orange);}.mg-hero-favpill {
+  position: absolute; top: 112px; right: 48px; z-index: 3;
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 52px; padding: 0 24px;
+  font-size: 17px; font-weight: 700;
+  color: var(--mg-text);
+  background: rgba(10, 10, 16, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;}
+html.mg-no-fgap .mg-hero-favpill > * + *{margin-left:10px;}.mg-hero-favpill svg { width: 22px; height: 22px; color: var(--mg-orange); fill: var(--mg-orange);}.mg-hero-favpill:hover, .mg-hero-favpill:focus { border-color: var(--mg-orange);}/* ---------- Atalhos ---------- */
+.mg-tiles {
+  position: relative; z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
+  padding: 0 48px;
+  margin-top: -14px;}.mg-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  height: 172px;
+  padding: 16px 10px;
+  color: var(--mg-text);
+  background: linear-gradient(160deg, var(--mg-surface-3), var(--mg-surface));
+  border: 3px solid rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;}
+html.mg-no-fgap .mg-tile > * + *{margin-top:10px;}.mg-tile-ico { width: 46px; height: 46px; color: var(--mg-orange-2);}.mg-tile-ico svg { width: 100%; height: 100%;}.mg-tile-label { font-family: "Sora", "Inter", sans-serif; font-size: 19px; font-weight: 700; text-align: center;}.mg-tile-count { font-size: 14px; color: var(--mg-muted); min-height: 1.2em;}.mg-tile.primary { background: linear-gradient(150deg, var(--mg-orange-2) 0%, var(--mg-orange) 55%, #C24B0A 100%); border-color: rgba(255, 176, 122, 0.4);}.mg-tile.primary .mg-tile-ico { color: #fff;}.mg-tile.primary .mg-tile-count { color: rgba(255, 255, 255, 0.9);}.mg-tile.danger .mg-tile-ico { color: #FF7B7B;}.mg-tile.danger { background: linear-gradient(160deg, #241417, #160E10);}.mg-tile:hover { border-color: rgba(255, 138, 61, 0.55);}.mg-tile:focus {
+  transform: translateY(-4px) scale(1.04);
+  border-color: #fff;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(255, 107, 26, 0.35);}.mg-tile.danger:focus { border-color: #FF7B7B;}/* ---------- Linhas de pôsteres ---------- */
+.mg-rows { padding: 34px 0 10px;}.mg-row { margin-bottom: 26px;}.mg-row-title { font-family: "Sora", "Inter", sans-serif; font-size: 22px; font-weight: 700; margin: 0 48px 14px;}.mg-row-track {
+  display: flex; gap: 18px;
+  overflow-x: auto; overflow-y: hidden;
+  padding: 8px 48px 18px;
+  scroll-padding: 0 48px;
+  scrollbar-width: none;}
+html.mg-no-fgap .mg-row-track > * + *{margin-left:18px;}.mg-row-track::-webkit-scrollbar { display: none;}.mg-row-empty { color: #8C8C9A; font-size: 15px; padding: 30px 0;}.mg-pcard {
+  flex: 0 0 168px;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 0;
+  text-align: left;
+  color: var(--mg-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;}
+html.mg-no-fgap .mg-pcard > * + *{margin-top:8px;}.mg-pcard-poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px; overflow: hidden;
+  background: linear-gradient(160deg, var(--mg-surface-3), var(--mg-surface));
+  border: 3px solid transparent;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;}
+html.mg-no-ar .mg-pcard-poster::before{content:"";display:block;padding-top:150.0%;}.mg-pcard-poster img { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover;}.mg-pcard-fallback {
+  position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Sora", "Inter", sans-serif; font-size: 54px; font-weight: 800;
+  color: rgba(255, 138, 61, 0.35);}.mg-pcard-rate {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  font-size: 12px; font-weight: 700; color: #FFD27A;
+  padding: 4px 8px; border-radius: 8px;
+  background: rgba(10, 10, 16, 0.78);}.mg-pcard-title { font-size: 15px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;}.mg-pcard:hover .mg-pcard-poster { border-color: rgba(255, 138, 61, 0.5);}.mg-pcard:focus .mg-pcard-poster { transform: scale(1.06); border-color: var(--mg-orange); box-shadow: 0 14px 34px rgba(255, 107, 26, 0.35);}.mg-pcard:focus .mg-pcard-title { color: var(--mg-orange-2);}.mg-home-foot { padding: 10px 48px 28px; font-size: 13px; color: #6E6E7E;}
+
+/* ---------- Telas menores (celular deitado / TV Box 720p) ---------- */
+@media (max-width: 1100px), (max-height: 600px) {.mg-hh { height: 70px; padding: 0 22px;}.mg-hh-logo img { width: 38px; height: 38px;}.mg-hh-brand { font-size: 21px;}.mg-icon-btn { width: 40px; height: 40px;}.mg-icon-btn svg { width: 22px; height: 22px;}.mg-hh-clock { font-size: 18px; margin-left: 6px;}.mg-hero { height: 604.8px; min-height: 220px;}.mg-hero-text { left: 24px; bottom: 10%; max-width: 1190.4px;}.mg-hero-kicker { font-size: 11px; margin-bottom: 6px;}.mg-hero-sub { font-size: 14px; margin-bottom: 14px;}.mg-hero-play { height: 44px; padding: 0 20px; font-size: 15px;}.mg-hero-dots { margin-top: 12px;}.mg-hero-favpill { top: 80px; right: 22px; height: 40px; padding: 0 16px; font-size: 14px;}.mg-tiles { gap: 10px; padding: 0 22px; margin-top: -8px;}.mg-tile { height: 112px; gap: 6px; border-radius: 16px;}
+html.mg-no-fgap .mg-tile > * + *{margin-left:6px;}.mg-tile-ico { width: 32px; height: 32px;}.mg-tile-label { font-size: 14px;}.mg-tile-count { font-size: 11px;}.mg-row-title { font-size: 17px; margin: 0 22px 10px;}.mg-row-track { gap: 12px; padding: 6px 22px 14px;}
+html.mg-no-fgap .mg-row-track > * + *{margin-left:12px;}.mg-pcard { flex-basis: 118px;}.mg-pcard-title { font-size: 13px;}.mg-home-foot { padding: 6px 22px 20px;}
+}/* sem barra de rolagem visível na tela inicial */
+#home-view.mg-home-on { scrollbar-width: none;}#home-view.mg-home-on::-webkit-scrollbar { display: none;}
+
+/* celular deitado (pouca altura) */
+@media (max-height: 480px) {.mg-hero { height: auto; min-height: 0; padding: 74px 0 18px;}.mg-hero-text { position: relative; left: auto; bottom: auto; margin-left: 22px; max-width: 1152px;}.mg-hero-kicker { display: none;}.mg-hero-title { font-size: 26px; margin-bottom: 4px;}.mg-hero-sub { font-size: 13px; margin-bottom: 10px;}.mg-hero-play { height: 40px; font-size: 14px;}.mg-hero-favpill { top: 76px;}.mg-tiles { margin-top: 0;}.mg-tile { height: 100px;}
+}/* atalhos só com o título (sem quantidades) */
+.mg-tile-count { display: none;}
