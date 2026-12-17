@@ -1,32 +1,39 @@
 package br.com.xtream.player;
 
-import android.app.UiModeManager;
+import android.content.Context;
 import android.content.Intent;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.os.Build;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
 import android.provider.Settings;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 import androidx.activity.result.ActivityResult;
-import androidx.media3.common.MimeTypes;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 
+/**
+ * MGPLAYTV - Ponte JS -> player nativo.
+ * JS: Capacitor.Plugins.MGNative.play({ payload: JSON }) -> resolve { index } ao voltar.
+ */
 @CapacitorPlugin(name = "MGNative")
-/* loaded from: classes.dex */
 public class MgNativePlugin extends Plugin {
+
+    // ===== Preview nativo da TV ao Vivo (Fire TV: o video da WebView nao mostra imagem) =====
     private NativePreview preview;
 
     private void runOnUi(Runnable r) {
         if (getActivity() != null) getActivity().runOnUiThread(r);
     }
 
-    /** native = true quando o preview deve usar o ExoPlayer (Fire TV). */
     @PluginMethod
     public void previewCaps(PluginCall pluginCall) {
         JSObject r = new JSObject();
@@ -87,146 +94,126 @@ public class MgNativePlugin extends Plugin {
         runOnUi(() -> {
             if (preview != null) preview.stop();
         });
-        notifyListeners("previewState", new JSObject().put("state", "stopped"));
+        JSObject st = new JSObject();
+        st.put("state", "stopped");
+        notifyListeners("previewState", st);
     }
 
+    /** 1º passo: recebe a lista (pode ter milhares de canais) e guarda em memória. */
     @PluginMethod
-    public void load(PluginCall pluginCall) {
-        String string = pluginCall.getString("payload");
-        if (string == null) {
-            pluginCall.reject("payload vazio");
-        } else {
-            PlayerActivity.pendingPayload = string;
-            pluginCall.resolve();
+    public void load(PluginCall call) {
+        String payload = call.getString("payload");
+        if (payload == null) {
+            call.reject("payload vazio");
+            return;
         }
+        PlayerActivity.pendingPayload = payload;
+        call.resolve();
     }
 
+    /** 2º passo: abre o player. A chamada leva só dados pequenos, pois o Capacitor
+     *  guarda os dados dela no estado salvo da tela (limite de ~500 KB do Android). */
     @PluginMethod
-    public void play(PluginCall pluginCall) {
+    public void play(PluginCall call) {
         if (PlayerActivity.pendingPayload == null) {
-            pluginCall.reject("lista não carregada");
-        } else {
-            // Libera o decodificador do preview antes de abrir a tela cheia.
-            runOnUi(() -> {
-                if (preview != null) preview.stop();
-            });
-            startActivityForResult(pluginCall, new Intent(getContext(), (Class<?>) PlayerActivity.class), "onPlayerClosed");
+            call.reject("lista não carregada");
+            return;
         }
+        Intent intent = new Intent(getContext(), PlayerActivity.class);
+        runOnUi(() -> {
+            if (preview != null) preview.stop();
+        });
+        startActivityForResult(call, intent, "onPlayerClosed");
     }
 
+    /**
+     * MGPLAYER: identidade do aparelho.
+     * MAC e segredo derivam do ANDROID_ID (fixo para este app neste aparelho, mesmo reinstalando).
+     * O segredo prova ao painel que o MAC é deste aparelho; nunca é mostrado na tela.
+     */
     @PluginMethod
-    public void identity(PluginCall pluginCall) {
+    public void identity(PluginCall call) {
         try {
-            String string = Settings.Secure.getString(getContext().getContentResolver(), "android_id");
-            if (string == null || string.isEmpty()) {
-                string = Build.FINGERPRINT + Build.SERIAL;
-            }
-            byte[] sha256 = sha256("mgplayer-mac:" + string);
-            boolean z = false;
-            sha256[0] = (byte) ((sha256[0] & 252) | 2);
-            StringBuilder sb = new StringBuilder();
+            String androidId = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
+            if (androidId == null || androidId.isEmpty()) androidId = Build.FINGERPRINT + Build.SERIAL;
+            byte[] m = sha256("mgplayer-mac:" + androidId);
+            m[0] = (byte) ((m[0] & 0xFC) | 0x02); // endereço "local" (não colide com MAC real de fábrica)
+            StringBuilder mac = new StringBuilder();
             for (int i = 0; i < 6; i++) {
-                if (i > 0) {
-                    sb.append(':');
-                }
-                sb.append(String.format("%02X", Integer.valueOf(sha256[i] & 255)));
+                if (i > 0) mac.append(':');
+                mac.append(String.format("%02X", m[i] & 0xFF));
             }
-            byte[] sha2562 = sha256("mgplayer-secret:" + string + ":" + getContext().getPackageName());
-            StringBuilder sb2 = new StringBuilder();
-            for (byte b : sha2562) {
-                sb2.append(String.format("%02x", Integer.valueOf(b & 255)));
-            }
-            UiModeManager uiModeManager = (UiModeManager) getContext().getSystemService("uimode");
-            if (uiModeManager != null && uiModeManager.getCurrentModeType() == 4) {
-                z = true;
-            }
-            JSObject jSObject = new JSObject();
-            jSObject.put("mac", sb.toString());
-            jSObject.put("secret", sb2.toString());
-            jSObject.put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim());
-            jSObject.put("platform", z ? "androidtv" : "android");
-            pluginCall.resolve(jSObject);
+            byte[] s = sha256("mgplayer-secret:" + androidId + ":" + getContext().getPackageName());
+            StringBuilder secret = new StringBuilder();
+            for (byte b : s) secret.append(String.format("%02x", b & 0xFF));
+            UiModeManager ui = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
+            boolean tv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+            JSObject ret = new JSObject();
+            ret.put("mac", mac.toString());
+            ret.put("secret", secret.toString());
+            ret.put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim());
+            ret.put("platform", tv ? "androidtv" : "android");
+            call.resolve(ret);
         } catch (Exception e) {
-            pluginCall.reject("identity: " + e.getMessage());
+            call.reject("identity: " + e.getMessage());
         }
     }
 
-    private static byte[] sha256(String str) throws Exception {
-        return MessageDigest.getInstance("SHA-256").digest(str.getBytes(StandardCharsets.UTF_8));
+    private static byte[] sha256(String s) throws Exception {
+        return MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** O aparelho decodifica 4K HEVC 10 bits por hardware? (+ se já falhou num vídeo 4K) */
     @PluginMethod
-    public void caps(PluginCall pluginCall) {
-        boolean z;
-        boolean z2 = false;
-        try {
-            z = supportsUhdHevc10();
-        } catch (Throwable unused) {
-            z = false;
-        }
-        boolean z3 = getContext().getSharedPreferences("mgplaytv", 0).getBoolean("uhd_failed", false);
-        JSObject jSObject = new JSObject();
-        jSObject.put("supported", z);
-        jSObject.put("failed", z3);
-        if (z && !z3) {
-            z2 = true;
-        }
-        jSObject.put("uhd", z2);
-        pluginCall.resolve(jSObject);
+    public void caps(PluginCall call) {
+        boolean supported = false;
+        try { supported = supportsUhdHevc10(); } catch (Throwable ignored) { }
+        boolean failed = getContext().getSharedPreferences(PlayerActivity.PREFS, Context.MODE_PRIVATE)
+            .getBoolean(PlayerActivity.KEY_UHD_FAILED, false);
+        JSObject ret = new JSObject();
+        ret.put("supported", supported);
+        ret.put("failed", failed);
+        ret.put("uhd", supported && !failed);
+        call.resolve(ret);
     }
 
     private static boolean supportsUhdHevc10() {
-        for (MediaCodecInfo mediaCodecInfo : new MediaCodecList(0).getCodecInfos()) {
-            if (!mediaCodecInfo.isEncoder()) {
-                boolean z = false;
-                for (String str : mediaCodecInfo.getSupportedTypes()) {
-                    if (MimeTypes.VIDEO_H265.equalsIgnoreCase(str)) {
-                        z = true;
-                    }
-                }
-                if (z) {
-                    String lowerCase = mediaCodecInfo.getName().toLowerCase();
-                    if (!lowerCase.startsWith("omx.google.") && !lowerCase.startsWith("c2.android.") && (Build.VERSION.SDK_INT < 29 || !mediaCodecInfo.isSoftwareOnly())) {
-                        MediaCodecInfo.CodecCapabilities capabilitiesForType = mediaCodecInfo.getCapabilitiesForType(MimeTypes.VIDEO_H265);
-                        boolean z2 = false;
-                        for (MediaCodecInfo.CodecProfileLevel codecProfileLevel : capabilitiesForType.profileLevels) {
-                            if (codecProfileLevel.profile == 2 || codecProfileLevel.profile == 4096 || codecProfileLevel.profile == 8192) {
-                                z2 = true;
-                            }
-                        }
-                        MediaCodecInfo.VideoCapabilities videoCapabilities = capabilitiesForType.getVideoCapabilities();
-                        if (z2 && videoCapabilities != null && videoCapabilities.isSizeSupported(3840, 2160) && videoCapabilities.areSizeAndRateSupported(3840, 2160, 23.976d)) {
-                            return true;
-                        }
-                    }
-                } else {
-                    continue;
-                }
+        MediaCodecList list = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+        for (MediaCodecInfo info : list.getCodecInfos()) {
+            if (info.isEncoder()) continue;
+            boolean hevc = false;
+            for (String t : info.getSupportedTypes()) if ("video/hevc".equalsIgnoreCase(t)) hevc = true;
+            if (!hevc) continue;
+            String name = info.getName().toLowerCase();
+            if (name.startsWith("omx.google.") || name.startsWith("c2.android.")) continue; // software: lento demais p/ 4K
+            if (Build.VERSION.SDK_INT >= 29 && info.isSoftwareOnly()) continue;
+            MediaCodecInfo.CodecCapabilities c = info.getCapabilitiesForType("video/hevc");
+            boolean main10 = false;
+            for (MediaCodecInfo.CodecProfileLevel pl : c.profileLevels) {
+                if (pl.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
+                    || pl.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10
+                    || pl.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus) main10 = true;
             }
+            MediaCodecInfo.VideoCapabilities v = c.getVideoCapabilities();
+            if (main10 && v != null && v.isSizeSupported(3840, 2160) && v.areSizeAndRateSupported(3840, 2160, 23.976)) return true;
         }
         return false;
     }
 
     @ActivityCallback
-    private void onPlayerClosed(PluginCall pluginCall, ActivityResult activityResult) {
-        long j;
-        if (pluginCall == null) {
-            return;
+    private void onPlayerClosed(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        int idx = -1;
+        long pos = -1, dur = -1;
+        if (result.getData() != null) {
+            idx = result.getData().getIntExtra("index", -1);
+            pos = result.getData().getLongExtra("position", -1L);
+            dur = result.getData().getLongExtra("duration", -1L);
         }
-        int i = -1;
-        long j2 = -1;
-        if (activityResult.getData() != null) {
-            i = activityResult.getData().getIntExtra("index", -1);
-            long longExtra = activityResult.getData().getLongExtra("position", -1L);
-            j = activityResult.getData().getLongExtra("duration", -1L);
-            j2 = longExtra;
-        } else {
-            j = -1;
-        }
-        JSObject jSObject = new JSObject();
-        jSObject.put("index", i);
-        jSObject.put("position", j2);
-        jSObject.put("duration", j);
-        pluginCall.resolve(jSObject);
+        JSObject ret = new JSObject();
+        ret.put("index", idx);
+        ret.put("position", pos);
+        ret.put("duration", dur);
+        call.resolve(ret);
     }
 }

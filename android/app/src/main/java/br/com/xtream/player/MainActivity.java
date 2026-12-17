@@ -1,34 +1,49 @@
 package br.com.xtream.player;
 
+import android.content.pm.ActivityInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.webkit.ValueCallback;
+import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import br.com.xtream.player.MainActivity;
 import com.getcapacitor.BridgeActivity;
 
-/* loaded from: classes.dex */
 public class MainActivity extends BridgeActivity {
-    @Override // com.getcapacitor.BridgeActivity, androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
-    public void onCreate(Bundle bundle) {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        // MGPLAYTV: player nativo (ExoPlayer) acessível pelo JS como Capacitor.Plugins.MGNative
         registerPlugin(MgNativePlugin.class);
-        super.onCreate(bundle);
-        setRequestedOrientation(6);
-        getWindow().addFlags(128);
-        if (Build.VERSION.SDK_INT >= 28) {
-            getWindow().getAttributes().layoutInDisplayCutoutMode = 1;
+        super.onCreate(savedInstanceState);
+
+        // Force landscape orientation
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+
+        // Keep screen awake while playing streams
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        // Support display cutouts (notch / punch-hole) in landscape
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+
+        // Enable true immersive fullscreen (hide status bar and navigation bar)
         hideSystemUI();
+
+        // Configure WebView for maximum media & IPTV performance
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
             WebSettings settings = webView.getSettings();
-            settings.setMixedContentMode(0);
+            
+            // Allow mixed content (HTTP streams on HTTPS Capacitor origin)
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            
+            // Media playback and hardware acceleration
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);
@@ -40,59 +55,62 @@ public class MainActivity extends BridgeActivity {
             settings.setJavaScriptCanOpenWindowsAutomatically(true);
             settings.setLoadWithOverviewMode(true);
             settings.setUseWideViewPort(true);
+            
+            // IPTV User-Agent bypass for server stream blocks
             settings.setUserAgentString("IPTVSmartersPro/3.1.5.1 (Linux; Android 12; SM-G998B Build/SP1A.210812.016; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/96.0.4664.104 Mobile Safari/537.36");
-            // Sem camada de hardware forcada: no Fire TV ela guarda a WebView inteira
-            // (1920x1080) numa textura extra, gasta memoria de video e pode congelar o preview.
-            // A WebView continua acelerada por hardware pela janela.
+
+            // Hardware layer for video
+            // Fire TV: sem camada de hardware forcada (gasta memoria de video e congela o preview)
             webView.setLayerType(View.LAYER_TYPE_NONE, null);
         }
-        getOnBackPressedDispatcher().addCallback(this, new AnonymousClass1(true));
+
+        // MGPLAYTV: botão Voltar do controle/celular volta entre as telas do app
+        // (detalhes -> lista -> início). Só fecha o app quando já está na tela inicial.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = (bridge != null) ? bridge.getWebView() : null;
+                if (wv == null) {
+                    finish();
+                    return;
+                }
+                // Pergunta ao app se há uma tela para fechar (detalhes, lista, player...)
+                wv.evaluateJavascript(
+                    "(window.mgHandleBack && window.mgHandleBack()) ? 'yes' : 'no'",
+                    value -> {
+                        if (value == null || !value.contains("yes")) {
+                            finish();
+                        }
+                    });
+            }
+        });
     }
 
-    /* renamed from: br.com.xtream.player.MainActivity$1, reason: invalid class name */
-    class AnonymousClass1 extends OnBackPressedCallback {
-        AnonymousClass1(boolean z) {
-            super(z);
-        }
-
-        @Override // androidx.activity.OnBackPressedCallback
-        public void handleOnBackPressed() {
-            WebView webView = MainActivity.this.bridge != null ? MainActivity.this.bridge.getWebView() : null;
-            if (webView == null) {
-                MainActivity.this.finish();
-            } else {
-                webView.evaluateJavascript("(window.mgHandleBack && window.mgHandleBack()) ? 'yes' : 'no'", new ValueCallback() { // from class: br.com.xtream.player.MainActivity$1$$ExternalSyntheticLambda0
-                    @Override // android.webkit.ValueCallback
-                    public final void onReceiveValue(Object obj) {
-                        MainActivity.AnonymousClass1.this.lambda$handleOnBackPressed$0((String) obj);
-                    }
-                });
-            }
-        }
-
-        /* JADX INFO: Access modifiers changed from: private */
-        public /* synthetic */ void lambda$handleOnBackPressed$0(String str) {
-            if (str == null || !str.contains("yes")) {
-                MainActivity.this.finish();
-            }
-        }
-    }
-
-    @Override // android.app.Activity, android.view.Window.Callback
-    public void onWindowFocusChanged(boolean z) {
-        super.onWindowFocusChanged(z);
-        if (z) {
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
             hideSystemUI();
         }
     }
 
     private void hideSystemUI() {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (insetsController != null) {
-            insetsController.hide(WindowInsetsCompat.Type.systemBars());
-            insetsController.setSystemBarsBehavior(2);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (controller != null) {
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+            controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         }
-        getWindow().getDecorView().setSystemUiVisibility(5894);
+
+        // Fallback for older Android devices
+        View decorView = getWindow().getDecorView();
+        decorView.setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_FULLSCREEN
+        );
     }
 }

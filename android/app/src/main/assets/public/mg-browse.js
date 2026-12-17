@@ -102,16 +102,27 @@ var __async = (__this, __arguments, generator) => {
     }
     more();
   }
+  function isAdultItem(x) {
+    const pc = core() && core().parental;
+    if (!pc || !x) return false;
+    return pc.isAdult(x.group) || pc.isAdult(x.name);
+  }
   function recentGet(section) {
     try {
       const all = JSON.parse(localStorage.getItem("mg_recent") || "{}");
-      return Array.isArray(all[section]) ? all[section] : [];
+      const list = Array.isArray(all[section]) ? all[section] : [];
+      const clean = list.filter((x) => !isAdultItem(x));
+      if (clean.length !== list.length) {
+        all[section] = clean;
+        localStorage.setItem("mg_recent", JSON.stringify(all));
+      }
+      return clean;
     } catch (e) {
       return [];
     }
   }
   function recentAdd(section, item) {
-    if (!item) return;
+    if (!item || isAdultItem(item)) return;
     try {
       const all = JSON.parse(localStorage.getItem("mg_recent") || "{}");
       const list = (all[section] || []).filter((x) => x.url !== item.url);
@@ -156,8 +167,7 @@ var __async = (__this, __arguments, generator) => {
     applySearch();
   });
   const clockEl = el("div", "mg-bh-clock");
-  header.append(backBtn, titleEl, searchWrap, scopeBtn, clockEl);
-  searchInput.dataset.dpadRight = ".mg-scope";
+  header.append(backBtn, titleEl, searchWrap, clockEl);
   scopeBtn.dataset.dpadLeft = ".mg-bh input";
   searchInput.dataset.dpadDown = ".mg-ch, .mg-card";
   scopeBtn.dataset.dpadDown = ".mg-ch, .mg-card";
@@ -171,7 +181,7 @@ var __async = (__this, __arguments, generator) => {
   catSearch.autocomplete = "off";
   catSearchWrap.appendChild(catSearch);
   const catList = el("div", "mg-cat-list");
-  catsCol.append(catSearchWrap, catList);
+  catsCol.append(catList);
   const chCol = el("section", "mg-ch-col");
   const chList = el("div", "mg-ch-list");
   chCol.appendChild(chList);
@@ -477,7 +487,7 @@ var __async = (__this, __arguments, generator) => {
       openPlayer("live", st.view, item);
       return;
     }
-    const cur = core().current();
+    const cur = window.MGTVPreview ? st.nativePvItem : core().current();
     if (cur && cur.url === item.url) {
       openPlayer("live", st.view, item);
       return;
@@ -491,6 +501,18 @@ var __async = (__this, __arguments, generator) => {
     if (kind === "loading") pvState.prepend(el("div", "mg-spinner"));
   }
   function previewPlay(item) {
+    if (window.MGTVPreview) {
+      st.previewItem = item;
+      st.nativePvItem = item;
+      recentAdd("live", item);
+      pvName.textContent = item.name;
+      pvGroup.textContent = item.group || "";
+      updatePvFav();
+      clearTimeout(st.previewTimer);
+      window.MGTVPreview.play(item, pvBox);
+      loadEpg(item);
+      return;
+    }
     st.previewItem = item;
     recentAdd("live", item);
     pvName.textContent = item.name;

@@ -1,10 +1,9 @@
 package br.com.xtream.player;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
-import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -23,13 +22,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 /**
  * Preview da lista de canais tocado pelo ExoPlayer, numa SurfaceView posta por cima
- * da caixa de preview da WebView.
- *
- * Motivo: no Fire Stick (Fire OS) o video HTML5 dentro da WebView toca o som mas
- * nao mostra a imagem. A tela cheia ja usa o ExoPlayer e funciona, entao o preview
- * passa a usar o mesmo caminho nesses aparelhos.
- *
- * Todos os metodos devem ser chamados na thread principal.
+ * da caixa de preview da WebView. No Fire Stick o video HTML5 da WebView toca o som
+ * mas nao mostra a imagem. Todos os metodos devem ser chamados na thread principal.
  */
 final class NativePreview {
     interface Listener {
@@ -42,7 +36,7 @@ final class NativePreview {
     private final WebView webView;
     private final Listener listener;
     private ExoPlayer player;
-    private SurfaceView surface;
+    private TextureView surface;
     private String url;
     private int ioRetries = 0;
 
@@ -52,12 +46,10 @@ final class NativePreview {
         this.listener = listener;
     }
 
-    /** Fire TV (Amazon). Outros Android seguem com o preview da WebView, que funciona. */
     static boolean isFireTv() {
         return "Amazon".equalsIgnoreCase(Build.MANUFACTURER) || (Build.MODEL != null && Build.MODEL.startsWith("AFT"));
     }
 
-    /** x, y, w, h em pixels CSS; viewportWidth = window.innerWidth da pagina. */
     void play(String newUrl, double x, double y, double w, double h, double viewportWidth) {
         ensureSurface();
         place(x, y, w, h, viewportWidth);
@@ -76,14 +68,10 @@ final class NativePreview {
 
     void setVisible(boolean visible) {
         if (surface == null || player == null) return;
-        // GONE: o video some de vez quando um menu/teclado da
-        // pagina fica por cima da caixa do preview. O ExoPlayer reconecta sozinho
-        // a superficie quando ela volta.
         if (player.getPlayerError() == null) surface.setVisibility(visible ? View.VISIBLE : View.GONE);
         player.setVolume(visible ? 1f : 0f);
     }
 
-    /** Para e libera tudo (decodificador incluso), para a tela cheia poder usa-lo. */
     void stop() {
         url = null;
         if (player != null) {
@@ -105,12 +93,11 @@ final class NativePreview {
 
     private void ensureSurface() {
         if (surface != null) return;
-        surface = new SurfaceView(activity);
-        surface.setZOrderMediaOverlay(true);
-        surface.setBackgroundColor(Color.TRANSPARENT);
+        surface = new TextureView(activity);
         surface.setFocusable(false);
         ViewGroup content = activity.findViewById(android.R.id.content);
         content.addView(surface, new FrameLayout.LayoutParams(1, 1));
+        surface.bringToFront();
     }
 
     private void place(double x, double y, double w, double h, double viewportWidth) {
@@ -135,7 +122,6 @@ final class NativePreview {
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(20000);
         DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(new DefaultDataSource.Factory(activity, http));
-        // Buffer pequeno: e so um preview e o Fire Stick tem pouca memoria.
         DefaultLoadControl load = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(5000, 15000, 1500, 3000)
                 .build();
@@ -143,7 +129,7 @@ final class NativePreview {
                 .setMediaSourceFactory(sources)
                 .setLoadControl(load)
                 .build();
-        player.setVideoSurfaceView(surface);
+        player.setVideoTextureView(surface);
         player.addListener(new Player.Listener() {
             @Override
             public void onRenderedFirstFrame() {

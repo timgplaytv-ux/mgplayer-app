@@ -1,15 +1,12 @@
 // MG Player - preview da TV ao Vivo pelo player nativo (ExoPlayer) no Fire TV.
-// No Fire Stick o <video> da WebView toca o som mas nao mostra a imagem. Aqui o
-// app pede ao Android para desenhar o video numa superficie nativa posta em cima
-// da caixa do preview. Nos outros aparelhos nada muda (MGTVPreview fica indefinido).
 (function () {
   "use strict";
   var cap = window.Capacitor;
-  if (!window.MG_TVMODE || !cap || !cap.isPluginAvailable || !cap.isPluginAvailable("MGNative")) return;
+  if (!cap || !cap.isPluginAvailable || !cap.isPluginAvailable("MGNative")) return;
   var native = cap.Plugins.MGNative || (cap.registerPlugin ? cap.registerPlugin("MGNative") : null);
   if (!native || !native.previewCaps) return;
 
-  var active = null; // { item, box }
+  var active = null;
   var shown = true;
   var watchTimer = null;
 
@@ -24,8 +21,7 @@
     s.style.display = text ? "flex" : "none";
   }
 
-  // O video nativo fica por cima da pagina: se um teclado, PIN ou menu cobrir a
-  // caixa do preview, ou a tela de canais fechar, o video precisa sumir junto.
+  // Se um teclado, PIN ou menu cobrir a caixa do preview, o video nativo some.
   function boxVisible(box) {
     if (!box || !box.isConnected) return false;
     var r = box.getBoundingClientRect();
@@ -57,7 +53,7 @@
     var r = box.getBoundingClientRect();
     active = { item: item, box: box };
     shown = true;
-    setState(box, "Carregando...", "loading");
+    setState(box, "Carregando (player nativo)...", "loading");
     native.previewPlay({
       url: item.url,
       x: r.left,
@@ -82,7 +78,7 @@
     if (!active) return;
     var st = ev && ev.state;
     if (st === "playing") setState(active.box, "");
-    else if (st === "error") setState(active.box, "Não foi possível abrir este canal.", "error");
+    else if (st === "error") setState(active.box, "Não foi possível abrir este canal." + (ev.detail ? " (" + ev.detail + ")" : ""), "error");
     else if (st === "stopped") {
       clearTimeout(watchTimer);
       active = null;
@@ -92,8 +88,6 @@
   native.previewCaps().then(function (caps) {
     if (!caps || !caps.native) return;
     window.MGTVPreview = { play: play, stop: stop };
-    // Toda vez que o app para o video (fechar a lista, trocar de secao, abrir tela
-    // cheia), o preview nativo para tambem.
     var core = window.MGCore;
     if (core && core.stop && !core.__mgNativePv) {
       var orig = core.stop;
