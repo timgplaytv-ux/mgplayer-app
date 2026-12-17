@@ -1587,9 +1587,23 @@ var __async = (__this, __arguments, generator) => {
     const c = mgCreds();
     return `${mgServer()}/${kind}/${encodeURIComponent(c.user)}/${encodeURIComponent(c.pass)}`;
   }
+  // Indice id -> nome da categoria. Antes era uma busca na lista inteira para cada
+  // canal (milhares de canais x centenas de categorias), lento em box fraca.
+  const mgCatIdx = { live: null, movies: null, series: null };
+  const mgCatIdxSrc = { live: null, movies: null, series: null };
   function mgCatName(section, id) {
-    const cat = (mgCats[section] || []).find((x) => String(x.category_id) === String(id));
-    return cat ? cat.category_name : "";
+    const list = mgCats[section] || [];
+    let idx = mgCatIdx[section];
+    if (!idx || mgCatIdxSrc[section] !== list) {
+      idx = /* @__PURE__ */ new Map();
+      list.forEach((x) => {
+        const k = String(x.category_id);
+        if (!idx.has(k)) idx.set(k, x.category_name);
+      });
+      mgCatIdx[section] = idx;
+      mgCatIdxSrc[section] = list;
+    }
+    return idx.get(String(id)) || "";
   }
   function mgMapLive(list) {
     const base = mgStreamBase("live");
@@ -1681,8 +1695,16 @@ var __async = (__this, __arguments, generator) => {
   function mgNormTxt(s) {
     return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
+  const mgAdultMemo = /* @__PURE__ */ new Map();
   function mgIsAdult(name) {
-    return MG_ADULT_RE.test(mgNormTxt(name));
+    const k = String(name || "");
+    let v = mgAdultMemo.get(k);
+    if (v === void 0) {
+      v = MG_ADULT_RE.test(mgNormTxt(k));
+      if (mgAdultMemo.size > 5e3) mgAdultMemo.clear();
+      mgAdultMemo.set(k, v);
+    }
+    return v;
   }
   function mgAdultLocked() {
     return mgPc.enabled && !mgAdultUnlocked;
@@ -2099,6 +2121,36 @@ var __async = (__this, __arguments, generator) => {
     if (btn) btn.addEventListener("click", () => window.MGCore.set4k(!mgShow4k()));
     mgUpdate4kUi();
     mgCheck4k();
+  })();
+  (function() {
+    // Modo leve: automatico (o app mede o aparelho) ou escolha manual aqui.
+    const btn = document.getElementById("mg-lite-toggle");
+    const note = document.getElementById("mg-lite-note");
+    if (!btn) return;
+    function paint() {
+      const on = !!window.MG_LITE;
+      btn.setAttribute("aria-checked", on ? "true" : "false");
+      btn.classList.toggle("on", on);
+      let manual = null;
+      try {
+        manual = localStorage.getItem("mg_lite");
+      } catch (e) {
+      }
+      if (note) note.textContent = manual === "1" || manual === "0" ? "Escolhido por você" : on ? "Ligado sozinho: este aparelho é simples" : "Deixa o app mais rápido em aparelhos simples";
+    }
+    btn.addEventListener("click", () => {
+      const on = !window.MG_LITE;
+      try {
+        localStorage.setItem("mg_lite", on ? "1" : "0");
+      } catch (e) {
+      }
+      window.MG_LITE = on;
+      paint();
+      // Recarrega a tela para tudo (lista, preview, capas) seguir o novo modo.
+      setTimeout(() => location.reload(), 400);
+    });
+    window.addEventListener("mg:lite", paint);
+    paint();
   })();
   btnBackHome.addEventListener("click", (e) => {
     if (window.MGBrowse && window.MGBrowse.handlePlayerBack()) {

@@ -21,8 +21,19 @@ var __async = (__this, __arguments, generator) => {
 (function() {
   "use strict";
   const core = () => window.MGCore;
-  const ROW_PAGE = 100;
-  const GRID_PAGE = 48;
+  // Modo leve (box fraca): menos itens desenhados por vez.
+  const lite = () => !!window.MG_LITE;
+  // Capas do TMDB vem muitas vezes no tamanho original (1000px ou mais). Pede uma
+  // versao menor, do tamanho do cartao: menos download e menos memoria de imagem.
+  const TMDB_RE = /^(https?:\/\/image\.tmdb\.org\/t\/p\/)(original|w\d{3,4}(?:_and_h\d+[a-z0-9_]*)?)(\/)/i;
+  function thumb(src, w) {
+    if (!src || typeof src !== "string") return src;
+    return src.replace(TMDB_RE, (m, a, size, b) => {
+      const cur = /^w(\d+)$/i.exec(size);
+      if (cur && Number(cur[1]) <= w) return m;
+      return a + "w" + w + b;
+    });
+  }
   const PREVIEW_TIMEOUT = 3e4;
   const DECODER_FREE_MS = 300;
   function el(tag, cls, text) {
@@ -432,7 +443,7 @@ var __async = (__this, __arguments, generator) => {
       return;
     }
     const playing = core().current();
-    pagedRender(chList, st.view, ROW_PAGE, (item, i) => {
+    pagedRender(chList, st.view, lite() ? 40 : 100, (item, i) => {
       const b = btn("mg-ch" + (playing && playing.url === item.url ? " playing" : ""));
       b.dataset.url = item.url;
       b.appendChild(el("span", "mg-ch-num", String(item.num || i + 1)));
@@ -620,10 +631,10 @@ var __async = (__this, __arguments, generator) => {
       grid.appendChild(el("div", "mg-empty", st.searchAll ? "Nenhum título encontrado. Tente outra palavra." : st.catKey === "fav" ? "Nada nos favoritos ainda." : st.catKey === "recent" ? "Nada assistido ainda." : "Nada encontrado nesta categoria."));
       return;
     }
-    pagedRender(grid, st.view, GRID_PAGE, (item) => {
+    pagedRender(grid, st.view, lite() ? 24 : 48, (item) => {
       const b = btn("mg-card");
       const poster = el("div", "mg-card-poster");
-      poster.appendChild(img(item.logo, "", item.name));
+      poster.appendChild(img(thumb(item.logo, lite() ? 185 : 342), "", item.name));
       poster.appendChild(el("div", "mg-card-fallback", (item.name || "?").slice(0, 1)));
       const r = parseFloat(item.rating);
       if (r > 0) poster.appendChild(el("span", "mg-card-rate", `★ ${r.toFixed(1)}`));
@@ -641,7 +652,7 @@ var __async = (__this, __arguments, generator) => {
     detail.innerHTML = "";
     detail.classList.add("open");
     const bg = el("div", "mg-dt-bg");
-    if (item.backdrop || item.logo) bg.style.backgroundImage = `url("${item.backdrop || item.logo}")`;
+    if (item.backdrop || item.logo) bg.style.backgroundImage = `url("${thumb(item.backdrop || item.logo, lite() ? 780 : 1280)}")`;
     const shade = el("div", "mg-dt-shade");
     const top = el("div", "mg-dt-top");
     const back = btn("mg-back", "");
@@ -650,7 +661,7 @@ var __async = (__this, __arguments, generator) => {
     top.appendChild(back);
     const main = el("div", "mg-dt-main");
     const posterBox = el("div", "mg-dt-poster");
-    posterBox.appendChild(img(item.logo, "", item.name));
+    posterBox.appendChild(img(thumb(item.logo, lite() ? 342 : 500), "", item.name));
     posterBox.appendChild(el("div", "mg-card-fallback", (item.name || "?").slice(0, 1)));
     const info = el("div", "mg-dt-info");
     info.appendChild(el("h2", "mg-dt-title", item.name));
@@ -710,7 +721,7 @@ var __async = (__this, __arguments, generator) => {
         if (st.detailItem !== item || !data) return;
         const i = data.info || {};
         const bd = Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path;
-        if (bd) bg.style.backgroundImage = `url("${bd}")`;
+        if (bd) bg.style.backgroundImage = `url("${thumb(bd, lite() ? 780 : 1280)}")`;
         if (i.movie_image && !item.logo) posterBox.querySelector("img").src = i.movie_image;
         fillMeta([
           (i.releasedate || "").slice(0, 4),
@@ -731,7 +742,7 @@ var __async = (__this, __arguments, generator) => {
       if (st.detailItem !== item) return;
       const i = data && data.info || {};
       const bd = Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path;
-      if (bd) bg.style.backgroundImage = `url("${bd}")`;
+      if (bd) bg.style.backgroundImage = `url("${thumb(bd, lite() ? 780 : 1280)}")`;
       fillMeta([String(i.releaseDate || i.release_date || item.year || "").slice(0, 4), rating(i.rating || item.rating), i.genre]);
       plot.textContent = i.plot || item.plot || "";
       fillExtra([["Elenco", i.cast], ["Direção", i.director]]);

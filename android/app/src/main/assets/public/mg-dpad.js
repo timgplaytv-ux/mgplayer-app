@@ -13,11 +13,13 @@
   const CODES = { 38: "up", 40: "down", 37: "left", 39: "right", 19: "up", 20: "down", 21: "left", 22: "right" };
   const FOCUSABLE = 'button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
   function visible(el) {
-    if (!el || el.closest("[hidden]")) return false;
+    if (!el) return false;
+    // Primeiro o teste barato (posicao): itens longe da tela saem sem consultar estilo.
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     const H = window.innerHeight, W = window.innerWidth;
     if (r.bottom < -H || r.top > H * 2 || r.right < -W || r.left > W * 2) return false;
+    if (el.closest("[hidden]")) return false;
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none" && cs.pointerEvents !== "none";
   }
@@ -76,6 +78,58 @@
     line.sort((x, y) => x.ortho - y.ortho || x.gap - y.gap);
     return line[0].el;
   }
+  // Atalho para listas e grades (canais, categorias, capas, episodios): o proximo item
+  // e um irmao no HTML, sem medir todos os botoes da tela a cada tecla. Em box fraca
+  // a busca completa levava centenas de medicoes por clique e travava a navegacao.
+  const LIST_ITEM = "mg-ch mg-cat mg-act-pl mg-picker-item".split(" ");
+  const GRID_ITEM = "mg-card mg-pcard mg-ep".split(" ");
+  function hasAny(el, names) {
+    for (let i = 0; i < names.length; i++) if (el.classList.contains(names[i])) return true;
+    return false;
+  }
+  function usable(el) {
+    return !!el && el.tagName === "BUTTON" && !el.disabled && el.offsetParent !== null;
+  }
+  function stepSibling(el, back) {
+    let n = back ? el.previousElementSibling : el.nextElementSibling;
+    while (n && !usable(n)) n = back ? n.previousElementSibling : n.nextElementSibling;
+    return n;
+  }
+  function quickPick(cur, dir) {
+    if (!cur || !cur.classList || !cur.parentElement) return null;
+    const back = dir === "up" || dir === "left";
+    if (hasAny(cur, LIST_ITEM)) {
+      if (dir !== "up" && dir !== "down") return null;
+      const n = stepSibling(cur, back);
+      // So aceita se o vizinho esta mesmo acima/abaixo (lista em coluna).
+      if (n && (back ? n.offsetTop < cur.offsetTop : n.offsetTop > cur.offsetTop) && Math.abs(n.offsetLeft - cur.offsetLeft) < 4) return n;
+      return null;
+    }
+    if (hasAny(cur, GRID_ITEM)) {
+      const top = cur.offsetTop, left = cur.offsetLeft;
+      if (dir === "left" || dir === "right") {
+        const n = stepSibling(cur, back);
+        return n && n.offsetTop === top ? n : null;
+      }
+      // cima/baixo: anda pelos irmaos ate a linha seguinte, na coluna mais proxima
+      let n = stepSibling(cur, back), best = null, bestDx = Infinity, rowTop = null;
+      for (let guard = 0; n && guard < 60; guard++) {
+        const t = n.offsetTop;
+        if (t !== top) {
+          if (rowTop === null) rowTop = t;
+          if (t !== rowTop) break;
+          const dx = Math.abs(n.offsetLeft - left);
+          if (dx < bestDx) {
+            bestDx = dx;
+            best = n;
+          }
+        }
+        n = stepSibling(n, back);
+      }
+      return best;
+    }
+    return null;
+  }
   function preferredStart(layer) {
     return layer.querySelector(".mg-tvh-card.primary, .mg-act-pl.active, .mg-act-primary, .mg-cat.active, .mg-picker-item.active, .mg-dt-play:not([disabled]), .mg-tile.primary, #mg-login-user, .modal-tab.active") || candidates(layer)[0] || null;
   }
@@ -109,6 +163,11 @@
     const forced = hint && layer.querySelector(hint);
     if (forced && forced.offsetParent !== null) {
       focusEl(forced);
+      return;
+    }
+    const quick = quickPick(cur, dir);
+    if (quick) {
+      focusEl(quick);
       return;
     }
     const next = pick(cur, candidates(layer), dir);

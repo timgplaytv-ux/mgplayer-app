@@ -296,6 +296,9 @@ var __async = (__this, __arguments, generator) => {
       setTimeout(refreshFocus, 60);
       const c = core();
       if (!c || !c.apiMode()) return;
+      // A tela inicial em cartoes (mg-tvhome) esconde esta. Sem isso ela seguia baixando
+      // o catalogo de series inteiro e os destaques sem ninguem ver (pesado em box fraca).
+      if (home.classList.contains("mg-home-old")) return;
       const focusInRows = rows.contains(document.activeElement);
       const [movies, series] = yield Promise.all([fillRow("movies", rowMovies), fillRow("series", rowSeries)]);
       const entries = [];

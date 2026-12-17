@@ -1,5 +1,6 @@
 package br.com.xtream.player;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.media.MediaCodecInfo;
@@ -36,9 +37,43 @@ public class MgNativePlugin extends Plugin {
 
     @PluginMethod
     public void previewCaps(PluginCall pluginCall) {
+        // Fire TV sempre usa o preview nativo. Nas boxes fracas (modo leve) tambem:
+        // o video da WebView com hls.js pesa demais no processador delas.
+        boolean lite = Boolean.TRUE.equals(pluginCall.getBoolean("lite", false));
         JSObject r = new JSObject();
-        r.put("native", NativePreview.isFireTv());
+        r.put("native", NativePreview.isFireTv() || lite);
         pluginCall.resolve(r);
+    }
+
+    /** Aparelho fraco? (pouca memoria, so 32 bits ou marcado pelo Android como "low RAM") */
+    @PluginMethod
+    public void perf(PluginCall call) {
+        JSObject r = new JSObject();
+        long totalMb = 0;
+        boolean lowRam = false;
+        try {
+            ActivityManager am = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                totalMb = mi.totalMem / (1024L * 1024L);
+                lowRam = am.isLowRamDevice();
+            }
+        } catch (Throwable ignored) {
+        }
+        boolean only32 = Build.SUPPORTED_64_BIT_ABIS == null || Build.SUPPORTED_64_BIT_ABIS.length == 0;
+        int cores = Runtime.getRuntime().availableProcessors();
+        // "2 GB" nessas boxes aparece como ~1,8-1,9 GB; ate 2,6 GB conta como fraco.
+        boolean weak = lowRam || (totalMb > 0 && totalMb <= 2660) || only32 || cores <= 2;
+        r.put("weak", weak);
+        r.put("ramMb", totalMb);
+        r.put("lowRam", lowRam);
+        r.put("only32", only32);
+        r.put("cores", cores);
+        r.put("sdk", Build.VERSION.SDK_INT);
+        r.put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim());
+        r.put("board", Build.HARDWARE + " " + Build.BOARD);
+        call.resolve(r);
     }
 
     @PluginMethod

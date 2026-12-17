@@ -86,3 +86,8 @@ html.mg-phone #mg-splash { width: 100%; height: 100%; }
 html.mg-phone #mg-splash img { width: 22vh; height: 22vh; margin-top: 26vh; }
 html.mg-phone #mg-splash .n { font-size: 8vh; margin-top: 2vh; }
 html.mg-phone #mg-splash .s { width: 6vh; height: 6vh; margin-top: 5vh; border-width: 0.6vh; }
+
+/* MG Player: modo leve (box fraca). Tira o que obriga a redesenhar areas grandes. */
+html.mg-lite .mg-tvh { background: #0A0A10; }
+html.mg-lite .mg-card:focus .mg-card-poster, html.mg-lite .mg-pcard:focus .mg-pcard-poster { -webkit-transform: none !important; transform: none !important; outline: 3px solid #FF6B1A; outline-offset: 0; }
+html.mg-lite .mg-hero-bg { display: none !important; }

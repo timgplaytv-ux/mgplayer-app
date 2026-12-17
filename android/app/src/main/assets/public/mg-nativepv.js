@@ -85,7 +85,29 @@
     }
   });
 
-  native.previewCaps().then(function (caps) {
+  // Mede o aparelho. Guarda o resultado para a proxima abertura (mg-mode.js le no
+  // inicio, antes de desenhar) e liga o modo leve ja agora se nao houver escolha manual.
+  function measure() {
+    if (!native.perf) return Promise.resolve();
+    return native.perf().then(function (p) {
+      var weak = !!(p && p.weak);
+      window.MG_PERF = p;
+      try {
+        localStorage.setItem("mg_lite_auto", weak ? "1" : "0");
+        var lp = localStorage.getItem("mg_lite");
+        if (lp !== "1" && lp !== "0" && weak !== !!window.MG_LITE) {
+          window.MG_LITE = weak;
+          document.documentElement.classList.toggle("mg-lite", weak);
+          window.dispatchEvent(new Event("mg:lite"));
+        }
+      } catch (e) {
+      }
+    }).catch(function () {});
+  }
+
+  measure().then(function () {
+    return native.previewCaps({ lite: !!(window.MG_LITE && window.MG_TVMODE) });
+  }).then(function (caps) {
     if (!caps || !caps.native) return;
     window.MGTVPreview = { play: play, stop: stop };
     var core = window.MGCore;
